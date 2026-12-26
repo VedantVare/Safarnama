@@ -1,0 +1,16 @@
+[
+  {
+    "name": "Dholya Ganpati Temple, Wai",
+    "type": "temple",
+    "description": "Dholya Ganpati (Mahaganapati) temple stands on the Ganpati Ghat of the Krishna river in Wai, Satara district. Sardar Ganpatrao Bhikaji Raste built it in 1762. It is known for its large stone idol of Ganesha.",
+    "lat": 17.95,
+    "lon": 73.89,
+    "famous": true
+  },
+  {
+    "name": "Marleshwar Temple",
+    "type": "temple",
+    "description": "Marleshwar is a Shiva temple inside a cave in the Sahyadri hills, about 18 km from Devrukh in Sangameshwar taluka, Ratnagiri district. A waterfall flows nearby, at its best in the monsoon. A large fair is held here on Makar Sankranti.",
+    "famous": true
+  }
+]

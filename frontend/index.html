@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Maharashtra Travel Guide</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M6 30V14a10 10 0 0 1 20 0v16z' fill='white' stroke='%231d2b2a' stroke-width='2'/><path d='M6 15v-1a10 10 0 0 1 20 0v1z' fill='%23f6c42c' stroke='%231d2b2a' stroke-width='2'/></svg>">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <aside id="sidebar" class="sidebar">
+    <p class="brand">Maharashtra<br>Travel Guide</p>
+    <button id="new-chat" class="new-chat" type="button">New trip</button>
+    <nav aria-label="Saved trips">
+      <ul id="chat-list" class="chat-list"></ul>
+    </nav>
+  </aside>
+  <div id="shade" class="shade" hidden></div>
+
+  <main class="main">
+    <header class="topbar">
+      <button id="open-menu" type="button" aria-controls="sidebar" aria-expanded="false">Trips</button>
+      <span id="chat-title"></span>
+    </header>
+
+    <div id="scroller" class="scroller">
+      <section id="welcome" class="welcome">
+        <div class="scene">
+          <h1>Where in Maharashtra<br>do you want to go?</h1>
+          <p>Say where you start, where you are going and for how many days.</p>
+          <div id="signs" class="signs"></div>
+        </div>
+        <p class="ask">You can also ask about a place: <button id="ask-example" type="button">What is Raigad Fort known for?</button></p>
+      </section>
+      <div id="messages" class="messages" aria-live="polite"></div>
+    </div>
+
+    <form id="composer" class="composer">
+      <label class="hidden" for="input">Your message</label>
+      <textarea id="input" rows="1" maxlength="2000" placeholder="Plan a trip or ask a question"></textarea>
+      <button id="send" type="submit">Send</button>
+    </form>
+  </main>
+
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
