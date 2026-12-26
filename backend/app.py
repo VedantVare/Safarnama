@@ -29,7 +29,7 @@ from pydantic import BaseModel, Field
 from assistant import reply_to
 
 mimetypes.add_type("text/javascript", ".js")  # some Windows computers get this wrong
-app = FastAPI(title="Maharashtra Travel Guide")
+app = FastAPI(title="Safarnama")
 
 MESSAGES_PER_MINUTE = 6
 recent = defaultdict(deque)  # visitor's address -> times of their last messages
