@@ -7,6 +7,12 @@ const SIGNS = [
   { place: "Bhimashankar", about: "Temples and ghats, 5 days from Mumbai", ask: "5 days from Mumbai to Bhimashankar and the places around it" },
 ];
 
+// Suggestions for From and To. Any other town works too
+const TOWNS = ["Ahilyanagar", "Akola", "Alibag", "Amravati", "Baramati", "Beed", "Chandrapur", "Chhatrapati Sambhajinagar",
+  "Chiplun", "Dapoli", "Dharashiv", "Dhule", "Ganpatipule", "Igatpuri", "Jalgaon", "Karad", "Kolhapur", "Latur", "Lonavala",
+  "Mahabaleshwar", "Malvan", "Matheran", "Mumbai", "Nagpur", "Nanded", "Nashik", "Palghar", "Panchgani", "Pandharpur",
+  "Pune", "Ratnagiri", "Sangli", "Satara", "Sawantwadi", "Shirdi", "Solapur", "Tarkarli", "Thane", "Wai", "Wardha"];
+
 // One colour per day, used for the day's stone, pins and road
 const DAY_COLOURS = ["#0c5a45", "#b0432b", "#1f6a94", "#7a3f8f", "#855e00", "#a62a5b", "#46601c"];
 const dayColour = (number) => DAY_COLOURS[(number - 1) % DAY_COLOURS.length];
@@ -84,23 +90,23 @@ function scrollToElement(element) {
   element.scrollIntoView({ block: "start", behavior: "auto" });
 }
 
-// ---------- Sidebar ----------
+// ---------- Top bar ----------
 
 function loadChats() {
   $("chat-list").replaceChildren(...chats.map(chatItem));
-  const open = findChat(currentChat);
-  $("chat-title").textContent = open ? open.title : "New trip";
+  $("no-trips").hidden = chats.length > 0;
 }
 
 function chatItem(chat) {
   const item = make("li", chat.id === currentChat ? "current" : "");
   const open = make("button", "open", chat.title);
-  open.title = chat.title;
+  open.type = "button";
   if (chat.id === currentChat) open.setAttribute("aria-current", "true");
   open.onclick = () => openChat(chat.id);
 
   // Deleting needs two clicks, so nobody loses a trip by accident
   const remove = make("button", "delete", "Delete");
+  remove.type = "button";
   remove.setAttribute("aria-label", `Delete ${chat.title}`);
   remove.onclick = () => {
     if (!remove.classList.contains("sure")) {
@@ -111,55 +117,110 @@ function chatItem(chat) {
     }
     chats = chats.filter((c) => c.id !== chat.id);
     saveChats();
-    if (chat.id === currentChat) newChat();
+    if (chat.id === currentChat) goHome();
     else loadChats();
   };
   item.append(open, remove);
   return item;
 }
 
-function toggleMenu(open) {
-  $("sidebar").classList.toggle("open", open);
-  $("shade").hidden = !open;
-  $("open-menu").setAttribute("aria-expanded", open);
+function showTrips(open) {
+  $("trips-panel").hidden = !open;
+  $("open-trips").setAttribute("aria-expanded", open);
 }
 
-// ---------- Opening and sending ----------
-
-function clearScreen() {
-  $("messages").replaceChildren();
-  $("welcome").hidden = true;
-  toggleMenu(false);
+// Contact details come straight from our server, so this works without the AI
+async function showContact() {
+  const trip = latestTrip();
+  const about = trip ? "?" + new URLSearchParams({ start: trip.start, end: trip.end, days: trip.days.length }) : "";
+  let card;
+  try {
+    const response = await fetch("/api/contact" + about);
+    if (!response.ok) throw new Error();
+    card = await response.json();
+  } catch {
+    card = { title: "Contact us", text: "The contact details didn't load. Check your internet, then try again.", points: [] };
+  }
+  $("contact-card").replaceChildren(answerCard(card));
+  $("contact").showModal();
 }
 
-function newChat() {
+// ---------- The two screens ----------
+
+function goHome() {
   currentChat = null;
   history.replaceState(null, "", location.pathname);
-  clearScreen();
-  $("welcome").hidden = false;
-  $("input").focus();
-  updateSendButton();
+  $("desk").hidden = true;
+  $("home").hidden = false;
+  showTrips(false);
   loadChats();
+}
+
+// Open the guide and the plan, empty
+function openDesk() {
+  $("home").hidden = true;
+  $("desk").hidden = false;
+  showTrips(false);
+  $("messages").replaceChildren();
+  say("Namaskar! Tell me where you start, where you want to go and for how many days. You can also ask me about any place in Maharashtra.");
+  showBoard(null);
+  showTab("guide");
+  updateControls();
 }
 
 function openChat(id) {
   const chat = findChat(id);
-  if (!chat) { newChat(); return; }
+  if (!chat) { goHome(); return; }
   currentChat = id;
-  history.replaceState(null, "", "#" + id); // so a page reload opens the same chat
-  clearScreen();
-  updateSendButton();
+  history.replaceState(null, "", "#" + id); // so a page reload opens the same trip
+  openDesk();
   let last;
   for (const message of chat.messages) last = showMessage(message);
   if (waitingChats.has(id)) last = showWaiting();
+  const trip = latestTrip();
+  if (trip) { showBoard(trip); showTab("plan"); }
   loadChats();
+  updateControls();
   if (last) scrollToElement(last);
+}
+
+// On a phone there is room for only one side at a time
+function showTab(name) {
+  $("desk").dataset.tab = name;
+  $("tab-guide").setAttribute("aria-pressed", name === "guide");
+  $("tab-plan").setAttribute("aria-pressed", name === "plan");
+}
+
+function latestTrip() {
+  return findChat(currentChat)?.messages.findLast((message) => message.kind === "trip")?.trip;
+}
+
+// Show a trip on the right side. null means there is no plan yet
+function showBoard(trip) {
+  document.querySelectorAll(".ticket").forEach((ticket) => ticket.setAttribute("aria-pressed", ticket.trip === trip));
+  if (!trip) {
+    const empty = make("div", "empty");
+    empty.append(make("p", "", "Your plan appears here, day by day, with the road on a map."));
+    $("board").replaceChildren(empty);
+    return;
+  }
+  const isLatest = trip === latestTrip();
+  const parts = [tripCard(trip, isLatest)];
+  if (!isLatest) {
+    const old = make("p", "old-version", "This is an earlier version of your plan. ");
+    const back = make("button", "", "Show the latest");
+    back.type = "button";
+    back.onclick = () => showBoard(latestTrip());
+    old.append(back);
+    parts.unshift(old);
+  }
+  $("board").replaceChildren(...parts);
+  $("board").scrollTop = 0;
 }
 
 async function send(text) {
   text = text.trim();
   if (!text || waitingChats.has(currentChat)) return;
-  $("welcome").hidden = true;
 
   let chat = findChat(currentChat);
   if (!chat) {
@@ -167,15 +228,17 @@ async function send(text) {
     chats.push(chat);
     currentChat = chat.id;
     history.replaceState(null, "", "#" + chat.id);
+    openDesk();
   }
   chat.messages.push({ role: "user", kind: "text", text });
   chat.updated = Date.now();
   waitingChats.add(chat.id);
   saveChats();
   loadChats();
-  updateSendButton();
-  scrollToElement(showMessage(chat.messages.at(-1)));
-  showWaiting();
+  updateControls();
+  showTab("guide");
+  showMessage(chat.messages.at(-1));
+  scrollToElement(showWaiting());
 
   let answer;
   try {
@@ -184,63 +247,179 @@ async function send(text) {
     answer = { role: "assistant", kind: "error", text: error.message };
   }
   waitingChats.delete(chat.id);
-  if (!findChat(chat.id)) return; // the chat was deleted while we were waiting
+  if (!findChat(chat.id)) return; // the trip was deleted while we were waiting
   chat.messages.push(answer);
   if (answer.title) chat.title = answer.title;
   chat.updated = Date.now();
   saveChats();
   loadChats();
-  updateSendButton();
-  if (currentChat === chat.id) {
-    document.querySelectorAll(".waiting").forEach((element) => element.remove());
-    scrollToElement(showMessage(answer, text));
+  if (currentChat !== chat.id) return;
+  document.querySelectorAll(".waiting").forEach((element) => element.remove());
+  scrollToElement(showMessage(answer, text));
+  if (answer.kind === "trip") { showBoard(answer.trip); showTab("plan"); }
+  updateControls();
+}
+
+// The send button, and one-tap wishes that fit the current plan
+function updateControls() {
+  const waiting = waitingChats.has(currentChat);
+  $("send").disabled = !$("input").value.trim() || waiting;
+  $("board").classList.toggle("busy", waiting);
+  const trip = latestTrip();
+  const wishes = [];
+  if (trip) {
+    wishes.push("Add more places", "Make it more relaxed");
+    if (trip.days.length < 15) wishes.push(`Make it ${trip.days.length + 1} days`);
   }
+  $("quick").replaceChildren(...wishes.map((wish) => {
+    const button = make("button", "", wish);
+    button.type = "button";
+    button.disabled = waiting;
+    button.onclick = () => send(wish);
+    return button;
+  }));
 }
 
-function updateSendButton() {
-  $("send").disabled = !$("input").value.trim() || waitingChats.has(currentChat);
+// ---------- Talking with the guide ----------
+
+function addToGuide(element, fromGuide = true) {
+  const row = make("div", fromGuide ? "from-guide" : "from-you");
+  if (fromGuide) {
+    const face = make("img", "face");
+    face.src = "guide.svg";
+    face.alt = "";
+    row.append(face);
+  }
+  row.append(element);
+  $("messages").append(row);
+  return row;
 }
 
-// ---------- Messages ----------
+function say(text) {
+  return addToGuide(make("p", "speech", text));
+}
 
 function showWaiting() {
-  const element = make("div", "message waiting");
+  const element = make("div", "speech");
   const road = make("div", "road");
   road.append(make("span", "bus"));
-  const text = make("p", "", "Choosing places and checking the roads…");
-  element.append(road, text);
-  $("messages").append(element);
+  const text = make("p", "", "Checking places and roads…");
+  element.append(text, road);
+  const row = addToGuide(element);
+  row.classList.add("waiting");
   // The free server sleeps when nobody uses it, and the first answer is slow
   setTimeout(() => { text.textContent = "Still working. The first answer can take up to a minute while the server wakes up."; }, 9000);
-  return element;
+  return row;
 }
 
 function showMessage(message, question) {
-  let element;
-  if (message.kind === "trip") {
-    element = tripCard(message.trip);
-    $("messages").append(element);
-    return element;
-  }
-  element = make("div", `message ${message.role} ${message.kind}`, message.text);
+  if (message.role === "user") return addToGuide(make("p", "wish", message.text), false);
+  if (message.kind === "trip") return addToGuide(tripTicket(message.trip));
+  if (message.kind === "card") return addToGuide(answerCard(message.card));
+
+  const element = make("div", `speech ${message.kind}`, message.text.replace(/\*\*/g, "")); // old answers may contain **
   if (message.kind === "error" && question) {
     const retry = make("button", "", "Send again");
+    retry.type = "button";
     retry.onclick = () => send(question);
     element.append(retry);
   }
-  $("messages").append(element);
+  return addToGuide(element);
+}
+
+// A plan in the conversation is a ticket. Press it to see that version on the right
+function tripTicket(trip) {
+  const ticket = make("button", "ticket");
+  ticket.type = "button";
+  ticket.trip = trip;
+  const count = trip.days.length;
+  ticket.append(make("strong", "", `${trip.start} to ${trip.end}`),
+    make("span", "", `${count} day${count === 1 ? "" : "s"}, ${trip.stops.length} stops, ${tripKm(trip)} km`));
+  if (trip.note) ticket.append(make("span", "changes", trip.note));
+  ticket.onclick = () => { showBoard(trip); showTab("plan"); };
+  return ticket;
+}
+
+function tripKm(trip) {
+  return trip.days.reduce((sum, day) => sum + day.km, 0);
+}
+
+// ---------- Answers and contact details ----------
+
+function answerCard(card) {
+  const element = make("article", "answer");
+  if (card.title) element.append(make("h2", "", card.title));
+  element.append(make("p", "lead", card.text));
+
+  if (card.places?.length) {
+    const photos = make("div", "places");
+    for (const name of new Set(card.places)) {
+      const place = make("figure", "place-card");
+      place.dataset.place = name;
+      place.append(make("figcaption", "", name));
+      photos.append(place);
+    }
+    element.append(photos);
+    addPhotos(element, card.places);
+  }
+  if (card.points.length) {
+    const list = make("dl", "points");
+    for (const point of card.points) {
+      const row = make("div");
+      if (point.title) row.append(make("dt", "", point.title));
+      row.append(make("dd", "", point.text));
+      list.append(row);
+    }
+    element.append(list);
+  }
+  if (card.verify) element.append(make("p", "verify", "This comes from general knowledge, not our own place data. Check it before you travel."));
+
+  if (card.buttons?.length) {
+    const buttons = make("div", "contact-buttons");
+    for (const { label, link } of card.buttons) {
+      if (!/^(https:\/\/wa\.me\/|tel:|mailto:)/.test(link)) continue;
+      const button = make("a", "", label);
+      button.href = link;
+      if (link.startsWith("https:")) { button.target = "_blank"; button.rel = "noopener"; }
+      buttons.append(button);
+    }
+    element.append(buttons);
+  }
+  if (card.next?.length) {
+    const next = make("div", "next");
+    for (const text of card.next) {
+      const button = make("button", "", text);
+      button.type = "button";
+      button.onclick = () => send(text);
+      next.append(button);
+    }
+    element.append(next);
+  }
   return element;
 }
 
 // ---------- The itinerary ----------
 
-function tripCard(trip) {
+function tripCard(trip, canChange) {
   const card = make("article", "trip");
   const head = make("header", "trip-head");
-  const count = trip.days.length;
-  head.append(make("h2", "", `${trip.start} to ${trip.end}, ${count} day${count === 1 ? "" : "s"}`));
-  const km = trip.days.reduce((sum, day) => sum + day.km, 0);
-  head.append(make("p", "", `${trip.stops.length} stops and about ${km} km of driving, including the way back to ${trip.start}.`));
+  // Photos of a few stops. Places without a photo stay hidden
+  const banner = make("div", "banner");
+  const step = Math.max(1, Math.floor(trip.stops.length / 5));
+  for (const name of trip.stops.filter((_, i) => i % step === 0).slice(0, 5)) {
+    const photo = make("figure", "place-card");
+    photo.dataset.place = name;
+    photo.append(make("figcaption", "", name));
+    banner.append(photo);
+  }
+  head.append(banner, make("h2", "", `${trip.start} to ${trip.end}`));
+  const facts = make("ul", "facts");
+  for (const [number, unit] of [[trip.days.length, "days"], [trip.stops.length, "stops"], [tripKm(trip), "km there and back"]]) {
+    const fact = make("li");
+    fact.append(make("b", "", String(number)), ` ${number === 1 ? unit.replace(/s$/, "") : unit}`);
+    facts.append(fact);
+  }
+  head.append(facts);
   if (trip.note) head.append(make("p", "note", trip.note));
 
   const mapBox = make("div", "trip-map");
@@ -276,7 +455,7 @@ function tripCard(trip) {
     stone.append(make("b", "", `Day ${day.number}`), distance);
     stone.onclick = () => showDay(stone.getAttribute("aria-pressed") === "true" ? null : day.number);
     stones.push(stone);
-    section.append(stone, dayDetails(day, trip, map));
+    section.append(stone, dayDetails(day, trip, map, canChange));
     days.append(section);
   }
 
@@ -287,11 +466,11 @@ function tripCard(trip) {
   tips.append(list);
 
   card.append(head, mapBox, days, tips);
-  addPhotos(card, trip);
+  addPhotos(card, trip.stops);
   return card;
 }
 
-function dayDetails(day, trip, map) {
+function dayDetails(day, trip, map, canChange) {
   const box = make("div");
   if (!day.rows.length) {
     box.append(make("p", "", "Free day. Rest, or explore at your own pace."));
@@ -309,6 +488,13 @@ function dayDetails(day, trip, map) {
       place.onclick = () => map.showStop(row.number);
       const about = make("p", "", row.about + " ");
       about.append(make("span", "length", `Allow ${row.duration}.`));
+      if (canChange && row.title !== trip.end) {
+        const remove = make("button", "remove", "Remove");
+        remove.type = "button";
+        remove.setAttribute("aria-label", `Remove ${row.title} from the plan`);
+        remove.onclick = () => send(`Remove ${row.title}`);
+        about.append(" ", remove);
+      }
       content.append(place, about);
       item.dataset.place = row.title;
     } else if (row.type === "drive") {
@@ -354,12 +540,12 @@ function googleMapsLink(day, visits, trip) {
 
 // Most places in our data are named after their Wikipedia page, so Wikipedia can give us a photo.
 // It returns only freely licensed ones. A place without a photo simply shows its text.
-async function addPhotos(card, trip) {
+async function addPhotos(card, names) {
   const url = new URL("https://en.wikipedia.org/w/api.php");
   url.search = new URLSearchParams({
     action: "query", format: "json", formatversion: "2", origin: "*", redirects: "1",
     prop: "pageimages", piprop: "thumbnail|name", pithumbsize: "500", pilimit: "50",
-    titles: trip.stops.slice(0, 50).join("|"),
+    titles: names.slice(0, 50).join("|"),
   });
   let query;
   try {
@@ -509,7 +695,7 @@ function resizeInput() {
   $("input").style.height = $("input").scrollHeight + "px";
 }
 
-$("input").oninput = () => { resizeInput(); updateSendButton(); };
+$("input").oninput = () => { resizeInput(); $("send").disabled = !$("input").value.trim() || waitingChats.has(currentChat); };
 $("input").onkeydown = (event) => {
   // Enter sends. Shift+Enter makes a new line. Ignore Enter while typing Marathi with an input tool
   if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
@@ -517,11 +703,24 @@ $("input").onkeydown = (event) => {
     $("composer").requestSubmit();
   }
 };
-$("new-chat").onclick = newChat;
-$("open-menu").onclick = () => toggleMenu(true);
-$("shade").onclick = () => toggleMenu(false);
-document.onkeydown = (event) => { if (event.key === "Escape") toggleMenu(false); };
-
+// The planner form writes a sentence, so the guide understands it like any other message
+$("planner").onsubmit = (event) => {
+  event.preventDefault();
+  const form = new FormData($("planner"));
+  const days = Number(form.get("days"));
+  let text = `${days} day${days === 1 ? "" : "s"} from ${form.get("from").trim()} to ${form.get("to").trim()}`;
+  if (form.get("way")) text += ", exploring the places on the way";
+  const likes = form.getAll("like");
+  if (likes.length) text += `. I like ${likes.join(" and ")}`;
+  send(text);
+};
+$("fewer").onclick = () => $("days").stepDown();
+$("more").onclick = () => $("days").stepUp();
+for (const town of TOWNS) {
+  const option = make("option");
+  option.value = town;
+  $("towns").append(option);
+}
 for (const sign of SIGNS) {
   const button = make("button", "sign");
   button.type = "button";
@@ -529,7 +728,18 @@ for (const sign of SIGNS) {
   button.onclick = () => send(sign.ask);
   $("signs").append(button);
 }
-$("ask-example").onclick = () => send($("ask-example").textContent);
+
+$("describe").onclick = () => { openDesk(); $("input").focus(); };
+$("brand").onclick = goHome;
+$("new-trip").onclick = goHome;
+$("open-trips").onclick = (event) => { event.stopPropagation(); showTrips($("trips-panel").hidden); };
+$("trips-panel").onclick = (event) => event.stopPropagation();
+document.addEventListener("click", () => showTrips(false));
+document.addEventListener("keydown", (event) => { if (event.key === "Escape") showTrips(false); });
+$("open-contact").onclick = showContact;
+$("close-contact").onclick = () => $("contact").close();
+$("tab-guide").onclick = () => showTab("guide");
+$("tab-plan").onclick = () => showTab("plan");
 
 if (location.hash.length > 1) openChat(location.hash.slice(1));
-else newChat();
+else goHome();

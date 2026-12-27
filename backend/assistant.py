@@ -1,19 +1,31 @@
 """Decides how to answer a message: plan a trip, ask for missing details, or answer a question."""
 import json
+import re
 import traceback
+from contact import contact_card
 from itinerary import create_itinerary, trip_to_text
 from retriever import collection
 from planner import is_named
 from trip_extractor import ask_for_missing, call_llm, extract_changes, extract_trip_details, find_missing
 
-QUESTION_PROMPT = """You are a friendly Maharashtra travel guide. Answer the traveller's latest question.
+QUESTION_PROMPT = """You are the travel guide of the app Safarnama, which plans road trips in Maharashtra.
+Answer the traveller's latest question like a local friend: direct, specific and warm.
 
 Rules:
-- Use the notes and the current itinerary first
-- If they do not contain the answer, you may use general knowledge, but start that part with
-  "From general knowledge, please verify:"
-- Never invent opening hours, prices, phone numbers or hotel names
-- Keep it under 120 words, in plain text without markdown
+- Answer the exact question first. No introduction, no "As an AI", no general advice they didn't ask for
+- Use the numbered notes and the current itinerary. Name real places, distances and days from them
+- If they don't contain the answer, use general knowledge and set "from_notes" to false
+- Never name travel agencies, booking websites, hotels, restaurants or drivers
+- Never invent opening hours, prices or phone numbers
+- Plain text only. No markdown and no symbols like * or #
+
+Return JSON with exactly these keys:
+- "answer": 1 to 3 short sentences
+- "points": 0 to 4 useful details, each like {{"title": "2 to 4 words", "text": "one short sentence"}}
+- "places": the numbers of up to 3 notes your answer is really about, like [1, 3], or an empty list
+- "from_notes": true if the notes or itinerary contained the answer, otherwise false
+- "next": 2 short messages the traveller could send next, in their words. Only trip requests with a start,
+  a destination in Maharashtra and days, changes to their trip, or questions about a place
 
 Notes from our database:
 {notes}
@@ -24,6 +36,12 @@ Current itinerary:
 Conversation:
 {conversation}
 """
+
+
+def clean(text):
+    """Remove formatting symbols like ** and #, in case the AI still uses them."""
+    text = re.sub(r"[*`#]+|__", "", str(text))
+    return re.sub(r"[ \t]+", " ", text).strip(" -•\n")
 
 
 def build_conversation(messages):
@@ -43,16 +61,36 @@ def build_conversation(messages):
 
 
 def answer_question(question, conversation, messages):
-    """Plain RAG: find the closest places in ChromaDB, then let the LLM answer from them."""
+    """RAG: find the closest places in ChromaDB, then let the LLM answer from them.
+    The answer comes back in parts, so the screen can show it as a card with photos."""
     results = collection.query(query_texts=[question], n_results=6)
-    notes = "\n".join(f"- {doc[:500]}" for doc in results["documents"][0])
+    documents, metadatas = results["documents"][0], results["metadatas"][0]
+    notes = "\n".join(f"{n}. {doc[:500]}" for n, doc in enumerate(documents, start=1))
     trips = [m["text"] for m in messages if m["kind"] == "trip"]
-    itinerary = trips[-1] if trips else "None yet"
-    return call_llm(QUESTION_PROMPT.format(notes=notes, itinerary=itinerary, conversation=conversation))
+    answer = json.loads(call_llm(QUESTION_PROMPT.format(
+        notes=notes, itinerary=trips[-1] if trips else "None yet", conversation=conversation),
+        json_mode=True, max_tokens=2000))
+
+    points = [{"title": clean(p.get("title", "")), "text": clean(p["text"])}
+              for p in answer.get("points") or [] if isinstance(p, dict) and p.get("text")]
+    places = [metadatas[n - 1]["name"] for n in answer.get("places") or []
+              if isinstance(n, int) and 1 <= n <= len(metadatas)]
+    text = clean(answer.get("answer") or "")
+    if not text:
+        raise RuntimeError("I couldn't find a good answer. Could you ask it in another way?")
+    return {"text": text, "points": points[:4], "places": places[:3],
+            "verify": answer.get("from_notes") is not True,
+            "next": [clean(n) for n in answer.get("next") or [] if isinstance(n, str)][:2]}
 
 
-def message(kind, text, trip=None, title=None):
-    return {"role": "assistant", "kind": kind, "text": text, "trip": trip, "title": title}
+def message(kind, text, trip=None, title=None, card=None):
+    return {"role": "assistant", "kind": kind, "text": text, "trip": trip, "title": title, "card": card}
+
+
+def card_message(card):
+    """A card for the screen, and the same thing as plain text for the chat history."""
+    lines = [card["text"]] + [f"{p['title']}: {p['text']}" for p in card["points"]]
+    return message("card", "\n".join(lines), card=card)
 
 
 def mentioned(place, text):
@@ -105,8 +143,8 @@ def understand(messages):
     since = build_conversation(messages[last + 1:])
     text = " ".join(m["text"] for m in messages[last + 1:] if m["role"] == "user")
     changes = extract_changes(trip, since)
-    if changes.get("intent") == "question":
-        return "question", None, trip
+    if changes.get("intent") in ("question", "contact"):
+        return changes["intent"], None, trip
     both_new = all(mentioned(changes.get(key), text) and not is_named({"name": trip[key]}, [changes[key]])
                    for key in ("start", "end"))
     if changes.get("intent") == "new_trip" or both_new:
@@ -125,7 +163,9 @@ def reply_to(messages):
         intent, details, earlier = understand(messages)
         print("UNDERSTOOD:", intent, details)
         if intent == "question":
-            return message("text", answer_question(question, conversation, messages))
+            return card_message(answer_question(question, conversation, messages))
+        if intent == "contact":
+            return card_message(contact_card(earlier))
         missing = find_missing(details)
         if missing:
             return message("text", ask_for_missing(missing))

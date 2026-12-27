@@ -1,54 +1,80 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Safarnama</title>
-  <link rel="icon"
-    href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M6 30V14a10 10 0 0 1 20 0v16z' fill='white' stroke='%231d2b2a' stroke-width='2'/><path d='M6 15v-1a10 10 0 0 1 20 0v1z' fill='%23f6c42c' stroke='%231d2b2a' stroke-width='2'/></svg>">
+  <title>Safarnama: road trips across Maharashtra</title>
+  <link rel="icon" href="guide.svg">
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="style.css">
 </head>
-
 <body>
-  <aside id="sidebar" class="sidebar">
-    <p class="brand">Safarnama<small>Road trips across Maharashtra</small></p>
-    <button id="new-chat" class="new-chat" type="button">New trip</button>
-    <nav aria-label="Saved trips">
-      <ul id="chat-list" class="chat-list"></ul>
+  <header class="bar">
+    <button id="brand" class="brand" type="button">Safarnama<small>Road trips across Maharashtra</small></button>
+    <nav>
+      <button id="open-trips" type="button" aria-expanded="false" aria-controls="trips-panel">My trips</button>
+      <button id="open-contact" type="button">Contact us</button>
+      <button id="new-trip" class="new-trip" type="button">New trip</button>
     </nav>
-  </aside>
-  <div id="shade" class="shade" hidden></div>
-
-  <main class="main">
-    <header class="topbar">
-      <button id="open-menu" type="button" aria-controls="sidebar" aria-expanded="false">Trips</button>
-      <span id="chat-title"></span>
-    </header>
-
-    <div id="scroller" class="scroller">
-      <section id="welcome" class="welcome">
-        <div class="scene">
-          <h1>Where in Maharashtra<br>do you want to go?</h1>
-          <p>Say where you start, where you are going and for how many days.</p>
-          <div id="signs" class="signs"></div>
-        </div>
-        <p class="ask">You can also ask about a place: <button id="ask-example" type="button">What is Raigad Fort known
-            for?</button></p>
-      </section>
-      <div id="messages" class="messages" aria-live="polite"></div>
+    <div id="trips-panel" class="trips-panel" hidden>
+      <ul id="chat-list" class="chat-list"></ul>
+      <p id="no-trips">No trips yet. Plan one and it is saved here, in this browser.</p>
     </div>
+  </header>
 
-    <form id="composer" class="composer">
-      <label class="hidden" for="input">Your message</label>
-      <textarea id="input" rows="1" maxlength="2000" placeholder="Plan a trip or ask a question"></textarea>
-      <button id="send" type="submit">Send</button>
+  <!-- First screen: the trip planner -->
+  <main id="home" class="home">
+    <h1>Where in Maharashtra do you want to go?</h1>
+    <form id="planner" class="planner">
+      <label class="field">From<input name="from" list="towns" required maxlength="60" placeholder="Mumbai" autocomplete="off"></label>
+      <label class="field">To<input name="to" list="towns" required maxlength="60" placeholder="Malvan" autocomplete="off"></label>
+      <div class="field days-field">
+        <label for="days">Days</label>
+        <span class="stepper">
+          <button type="button" id="fewer" aria-label="One day less">−</button>
+          <input id="days" name="days" type="number" min="1" max="15" value="3" required>
+          <button type="button" id="more" aria-label="One day more">+</button>
+        </span>
+      </div>
+      <fieldset class="likes">
+        <legend>I like</legend>
+        <label><input type="checkbox" name="like" value="forts"><span>Forts</span></label>
+        <label><input type="checkbox" name="like" value="beaches"><span>Beaches</span></label>
+        <label><input type="checkbox" name="like" value="temples"><span>Temples</span></label>
+        <label><input type="checkbox" name="like" value="hill stations"><span>Hills</span></label>
+        <label class="wide"><input type="checkbox" name="way"><span>Stop at places on the way</span></label>
+      </fieldset>
+      <button class="go" type="submit">Plan my trip</button>
+      <datalist id="towns"></datalist>
     </form>
+    <button id="describe" class="describe" type="button">Not sure yet? Ask the guide</button>
+    <div id="signs" class="signs" aria-label="Popular trips"></div>
   </main>
+
+  <!-- Second screen: the guide on the left, the plan on the right -->
+  <main id="desk" class="desk" data-tab="guide" hidden>
+    <div class="tabs">
+      <button id="tab-guide" type="button" aria-pressed="true">Guide</button>
+      <button id="tab-plan" type="button" aria-pressed="false">Plan</button>
+    </div>
+    <section class="guide" aria-label="Your guide">
+      <div id="messages" class="messages" aria-live="polite"></div>
+      <div id="quick" class="quick"></div>
+      <form id="composer" class="composer">
+        <label class="hidden" for="input">Tell the guide</label>
+        <textarea id="input" rows="1" maxlength="2000" placeholder="Ask or change anything"></textarea>
+        <button id="send" type="submit">Send</button>
+      </form>
+    </section>
+    <section id="board" class="board" aria-label="Your plan"></section>
+  </main>
+
+  <dialog id="contact" class="contact">
+    <div id="contact-card"></div>
+    <button id="close-contact" type="button">Close</button>
+  </dialog>
 
   <script src="vendor/leaflet/leaflet.js"></script>
   <script src="app.js"></script>
 </body>
-
 </html>

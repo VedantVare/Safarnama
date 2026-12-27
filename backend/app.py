@@ -23,10 +23,11 @@ else:
     os.chdir(BACKEND)
 
 from typing import Literal, Optional
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from assistant import reply_to
+from contact import contact_card
 
 mimetypes.add_type("text/javascript", ".js")  # some Windows computers get this wrong
 app = FastAPI(title="Safarnama")
@@ -51,7 +52,7 @@ class TripState(BaseModel):
 
 class Message(BaseModel):
     role: Literal["user", "assistant"]
-    kind: Literal["text", "trip", "error"]
+    kind: Literal["text", "trip", "card", "error"]
     text: str = Field(min_length=1, max_length=20000)
     trip: Optional[TripState] = None
 
@@ -79,6 +80,12 @@ def reply(chat: Chat, request: Request):
         raise HTTPException(422, "Send a message of up to 2000 characters.")
     check_speed(request)
     return reply_to([m.model_dump() for m in chat.messages])
+
+
+@app.get("/api/contact")
+def contact(start: str = Query("", max_length=100), end: str = Query("", max_length=100), days: int = 0):
+    """Our contact details. The trip is optional: it goes into the traveller's message to us."""
+    return contact_card({"start": start, "end": end, "days": days} if start and end and days else None)
 
 
 # Everything that is not /api comes from the frontend folder. This must stay last

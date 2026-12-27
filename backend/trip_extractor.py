@@ -13,7 +13,8 @@ MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]
 
 EXTRACT_PROMPT = """You extract trip details from a conversation with a traveller.
 Return JSON with exactly these keys:
-- "intent": "question" if the LATEST user message only asks for information (like "what is Raigad known for?"
+- "intent": "contact" if the LATEST user message asks who to contact, call or book with, or wants a human to help;
+  "question" if it only asks for information (like "what is Raigad known for?"
   or "how long is the drive on day 2?"), otherwise "plan" (they want a trip, give details, or change the plan)
 - "start": the starting place, or null if not mentioned
 - "end": the destination, or null if not mentioned
@@ -72,7 +73,8 @@ Stops:
 {stops}
 
 Read their new messages and return JSON with exactly these keys:
-- "intent": "question" if the latest message only asks for information, "new_trip" if they want a completely
+- "intent": "contact" if the latest message asks who to contact, call or book with, or wants a human to help,
+  "question" if it only asks for information, "new_trip" if they want a completely
   different trip, otherwise "change"
 - "remove": stops they no longer want, copied exactly from the list above, or an empty list
 - "add": places they want to include, or an empty list
