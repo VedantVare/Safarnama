@@ -13,3 +13,6 @@ dependencies = [
 
 [tool.vercel]
 entrypoint = "backend.app:app"
+
+[tool.uv]
+override-dependencies = ["kubernetes ; sys_platform == 'never'"]

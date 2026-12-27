@@ -1,6 +1,13 @@
+from pathlib import Path
 import chromadb
+from chromadb.utils.embedding_functions import ONNXMiniLM_L6_V2
 from geocoder import geocode
 from travel import haversine_km
+
+# Use the embedding model that is stored in our project, so the server never has to download it
+MODEL_FOLDER = Path(__file__).resolve().parent / "onnx_model"
+if MODEL_FOLDER.exists():
+    ONNXMiniLM_L6_V2.DOWNLOAD_PATH = MODEL_FOLDER
 
 client = chromadb.PersistentClient(path="./chroma_db")
 collection = client.get_collection(name="maharashtra_places")
