@@ -208,7 +208,7 @@ button {
 }
 
 /* First screen: Sahyadri landscape, with the planner as a big highway signboard */
-.home {
+main.home {
   flex: 1;
   overflow-y: auto;
   display: flex;
@@ -218,11 +218,11 @@ button {
   background: #cfe6e2 url(hero.svg) center bottom / cover no-repeat;
 }
 
-.home>* {
+main.home>* {
   flex: none;
 }
 
-.home h1 {
+main.home h1 {
   margin: 0 0 clamp(16px, 3vh, 28px);
   max-width: 16ch;
   font: 700 clamp(33px, 4.7vw, 60px)/1 "Baloo 2", sans-serif;
@@ -435,11 +435,6 @@ button {
   display: grid;
   grid-template-columns: 372px minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
-}
-
-.home[hidden],
-.desk[hidden] {
-  display: none;
 }
 
 .tabs {
