@@ -26,8 +26,8 @@
   <main id="home" class="home">
     <h1>Where in Maharashtra do you want to go?</h1>
     <form id="planner" class="planner">
-      <label class="field">From<input name="from" list="towns" required maxlength="60" placeholder="Mumbai" autocomplete="off"></label>
-      <label class="field">To<input name="to" list="towns" required maxlength="60" placeholder="Malvan" autocomplete="off"></label>
+      <label class="field">From<input name="from" required maxlength="60" placeholder="Mumbai" autocomplete="off"></label>
+      <label class="field">To<input name="to" required maxlength="60" placeholder="Malvan" autocomplete="off"></label>
       <div class="field days-field">
         <label for="days">Days</label>
         <span class="stepper">
@@ -45,7 +45,6 @@
         <label class="wide"><input type="checkbox" name="way"><span>Stop at places on the way</span></label>
       </fieldset>
       <button class="go" type="submit">Plan my trip</button>
-      <datalist id="towns"></datalist>
     </form>
     <button id="describe" class="describe" type="button">Not sure yet? Ask the guide</button>
     <div id="signs" class="signs" aria-label="Popular trips"></div>

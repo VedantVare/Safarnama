@@ -7,12 +7,6 @@ const SIGNS = [
   { place: "Bhimashankar", about: "Temples and ghats, 5 days from Mumbai", ask: "5 days from Mumbai to Bhimashankar and the places around it" },
 ];
 
-// Suggestions for From and To. Any other town works too
-const TOWNS = ["Ahilyanagar", "Akola", "Alibag", "Amravati", "Baramati", "Beed", "Chandrapur", "Chhatrapati Sambhajinagar",
-  "Chiplun", "Dapoli", "Dharashiv", "Dhule", "Ganpatipule", "Igatpuri", "Jalgaon", "Karad", "Kolhapur", "Latur", "Lonavala",
-  "Mahabaleshwar", "Malvan", "Matheran", "Mumbai", "Nagpur", "Nanded", "Nashik", "Palghar", "Panchgani", "Pandharpur",
-  "Pune", "Ratnagiri", "Sangli", "Satara", "Sawantwadi", "Shirdi", "Solapur", "Tarkarli", "Thane", "Wai", "Wardha"];
-
 // One colour per day, used for the day's stone, pins and road
 const DAY_COLOURS = ["#0c5a45", "#b0432b", "#1f6a94", "#7a3f8f", "#855e00", "#a62a5b", "#46601c"];
 const dayColour = (number) => DAY_COLOURS[(number - 1) % DAY_COLOURS.length];
@@ -716,11 +710,6 @@ $("planner").onsubmit = (event) => {
 };
 $("fewer").onclick = () => $("days").stepDown();
 $("more").onclick = () => $("days").stepUp();
-for (const town of TOWNS) {
-  const option = make("option");
-  option.value = town;
-  $("towns").append(option);
-}
 for (const sign of SIGNS) {
   const button = make("button", "sign");
   button.type = "button";
