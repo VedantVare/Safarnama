@@ -4,6 +4,7 @@ version = "1.0.0"
 requires-python = ">=3.12"
 dependencies = [
     "chromadb==1.5.9",
+    "tokenizers<1",
     "groq",
     "python-dotenv",
     "requests",
