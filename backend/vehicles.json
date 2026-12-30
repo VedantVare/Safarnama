@@ -1,6 +1,6 @@
 {
     "pricing": {
-        "minimum_km_per_day": 300,
+        "minimum_km_per_day": 150,
         "not_included": "Toll, parking, permits and GST are extra."
     },
     "vehicles": [
