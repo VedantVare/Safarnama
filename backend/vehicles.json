@@ -1,0 +1,260 @@
+{
+    "pricing": {
+        "minimum_km_per_day": 300,
+        "not_included": "Toll, parking, permits and GST are extra."
+    },
+    "vehicles": [
+        {
+            "id": "wagon-r",
+            "name": "Suzuki Wagon R",
+            "other_names": [
+                "wagon r",
+                "wagonr",
+                "wagon-r"
+            ],
+            "group": "Small cars",
+            "passengers": 4,
+            "bags": 2,
+            "rate_per_km": 12,
+            "driver_per_day": 400,
+            "best_for": "Couples and small families on a budget",
+            "gives": "a compact car that parks easily in narrow lanes",
+            "overview": "A tall hatchback. Getting in and out is easy, but there is room for only a few bags.",
+            "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f3/2020_Maruti_Suzuki_Wagon_R_VXi_%28O%29_%28India%29_front_view.png/500px-2020_Maruti_Suzuki_Wagon_R_VXi_%28O%29_%28India%29_front_view.png",
+            "photo_credit": "Riding Hub, CC BY 3.0",
+            "photo_link": "https://commons.wikimedia.org/wiki/File:2020_Maruti_Suzuki_Wagon_R_VXi_(O)_(India)_front_view.png"
+        },
+        {
+            "id": "dzire",
+            "name": "Suzuki Dzire",
+            "other_names": [
+                "dzire",
+                "desire",
+                "swift dzire"
+            ],
+            "group": "Small cars",
+            "passengers": 4,
+            "bags": 3,
+            "rate_per_km": 13,
+            "driver_per_day": 400,
+            "best_for": "Up to 4 people on highway trips",
+            "gives": "a separate boot for luggage and a smoother highway ride",
+            "overview": "A sedan with a closed boot. The sensible choice for 3 or 4 people.",
+            "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b0/2026_Suzuki_Dzire_GL_in_Arctic_White_Pearl_01.jpg/500px-2026_Suzuki_Dzire_GL_in_Arctic_White_Pearl_01.jpg",
+            "photo_credit": "Haysnawri10, CC BY-SA 4.0",
+            "photo_link": "https://commons.wikimedia.org/wiki/File:2026_Suzuki_Dzire_GL_in_Arctic_White_Pearl_01.jpg"
+        },
+        {
+            "id": "hyryder",
+            "name": "Toyota Hyryder",
+            "other_names": [
+                "hyryder",
+                "hyrider",
+                "hayryder",
+                "urban cruiser"
+            ],
+            "group": "Small cars",
+            "passengers": 4,
+            "bags": 3,
+            "rate_per_km": 17,
+            "driver_per_day": 400,
+            "best_for": "Up to 4 people who want an SUV for ghat roads",
+            "gives": "a high SUV seat and better clearance on rough ghat roads",
+            "overview": "A compact SUV. You sit higher and it handles broken roads better than a sedan.",
+            "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bb/Toyota_Urban_Cruiser_Hyryder_strong_hybrid%2C_Goa%2C_India.jpg/500px-Toyota_Urban_Cruiser_Hyryder_strong_hybrid%2C_Goa%2C_India.jpg",
+            "photo_credit": "Tannerdhi, CC BY-SA 4.0",
+            "photo_link": "https://commons.wikimedia.org/wiki/File:Toyota_Urban_Cruiser_Hyryder_strong_hybrid,_Goa,_India.jpg"
+        },
+        {
+            "id": "ertiga",
+            "name": "Suzuki Ertiga",
+            "other_names": [
+                "ertiga"
+            ],
+            "group": "Family cars",
+            "passengers": 6,
+            "bags": 3,
+            "rate_per_km": 16,
+            "driver_per_day": 400,
+            "best_for": "Families of 5 or 6 on a budget",
+            "gives": "three rows of seats on a budget",
+            "overview": "A three-row family car. It costs least for 6 people, but the last row is tight for tall adults.",
+            "photo": "https://cdn-s3.autocarindia.com/legacy/cdni/mmv_images/colors/20250619112321_Maruti_Suzuki_Ertiga_White[1].jpg?w=640&q=75&fm=auto",
+            "photo_credit": "Ramakrishna Mission Vidyapith, public domain",
+            "photo_link": "https://commons.wikimedia.org/wiki/File:2022_Maruti_Suzuki_Ertiga_LXi.jpg"
+        },
+        {
+            "id": "carens",
+            "name": "Kia Carens",
+            "other_names": [
+                "carens"
+            ],
+            "group": "Family cars",
+            "passengers": 6,
+            "bags": 3,
+            "rate_per_km": 17,
+            "driver_per_day": 400,
+            "best_for": "Families who want more room",
+            "gives": "a more spacious cabin, above all in the last row",
+            "overview": "A three-row family car with more room than the Ertiga, so long days are easier.",
+            "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0a/2022_Kia_Carens_1.4_Premiere_%28Indonesia%29_front_view.jpg/500px-2022_Kia_Carens_1.4_Premiere_%28Indonesia%29_front_view.jpg",
+            "photo_credit": "Andra Febrian, CC BY-SA 4.0",
+            "photo_link": "https://commons.wikimedia.org/wiki/File:2022_Kia_Carens_1.4_Premiere_(Indonesia)_front_view.jpg"
+        },
+        {
+            "id": "carens-clavis",
+            "name": "Kia Carens Clavis",
+            "other_names": [
+                "carens clavis",
+                "clavis"
+            ],
+            "group": "Family cars",
+            "passengers": 6,
+            "bags": 3,
+            "rate_per_km": 19,
+            "driver_per_day": 400,
+            "best_for": "Families who want space and luxury",
+            "gives": "the same space as the Carens with a more luxurious cabin",
+            "overview": "The newer, more premium Carens. Just as spacious, with a richer cabin.",
+            "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d8/2025_Kia_Carens_Clavis_HTX_Plus.png/500px-2025_Kia_Carens_Clavis_HTX_Plus.png",
+            "photo_credit": "Manish Bhardwaj, CC BY 4.0",
+            "photo_link": "https://commons.wikimedia.org/wiki/File:2025_Kia_Carens_Clavis_HTX_Plus.png"
+        },
+        {
+            "id": "innova",
+            "name": "Toyota Innova",
+            "other_names": [
+                "innova"
+            ],
+            "group": "Innova range",
+            "passengers": 7,
+            "bags": 4,
+            "rate_per_km": 18,
+            "driver_per_day": 400,
+            "best_for": "7 people, or 6 people with more luggage",
+            "gives": "seats for 7 passengers and proven comfort on long roads",
+            "overview": "The original Innova. An older design, but roomy and steady on long drives.",
+            "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c9/2012_Toyota_Innova_2.0_G_in_Pearl_White%2C_front_left%2C_05-11-2024.jpg/500px-2012_Toyota_Innova_2.0_G_in_Pearl_White%2C_front_left%2C_05-11-2024.jpg",
+            "photo_credit": "Ethan Llamas, CC BY-SA 4.0",
+            "photo_link": "https://commons.wikimedia.org/wiki/File:2012_Toyota_Innova_2.0_G_in_Pearl_White,_front_left,_05-11-2024.jpg"
+        },
+        {
+            "id": "innova-crysta",
+            "name": "Toyota Innova Crysta",
+            "other_names": [
+                "innova crysta",
+                "crysta"
+            ],
+            "group": "Innova range",
+            "passengers": 6,
+            "bags": 4,
+            "rate_per_km": 20,
+            "driver_per_day": 400,
+            "best_for": "Long trips in comfort",
+            "gives": "wide, comfortable seats and a strong engine for the ghats",
+            "overview": "The favourite for long tours. Comfortable seats, good AC and plenty of power on climbs.",
+            "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/87/Toyota_Innova_Crysta_2.4_Z_front_right.jpg/500px-Toyota_Innova_Crysta_2.4_Z_front_right.jpg",
+            "photo_credit": "Premnath Kudva, CC BY-SA 4.0",
+            "photo_link": "https://commons.wikimedia.org/wiki/File:Toyota_Innova_Crysta_2.4_Z_front_right.jpg"
+        },
+        {
+            "id": "innova-hycross",
+            "name": "Toyota Innova Hycross",
+            "other_names": [
+                "innova hycross",
+                "hycross",
+                "hi cross"
+            ],
+            "group": "Innova range",
+            "passengers": 6,
+            "bags": 4,
+            "rate_per_km": 25,
+            "driver_per_day": 500,
+            "best_for": "Special trips and senior travellers",
+            "gives": "the quietest and most modern cabin of the Innovas",
+            "overview": "The newest Innova. Quiet, smooth and the most premium of the three.",
+            "photo": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/15/2022_Toyota_Kijang_Innova_Zenix_V_%28Indonesia%29_front_view.jpg/500px-2022_Toyota_Kijang_Innova_Zenix_V_%28Indonesia%29_front_view.jpg",
+            "photo_credit": "Andra Febrian, CC BY-SA 4.0",
+            "photo_link": "https://commons.wikimedia.org/wiki/File:2022_Toyota_Kijang_Innova_Zenix_V_(Indonesia)_front_view.jpg"
+        },
+        {
+            "id": "traveller-non-ac",
+            "name": "Force Traveller Non-AC",
+            "other_names": [
+                "non ac force traveller",
+                "non ac tempo traveller",
+                "non ac traveller",
+                "tempo traveller non ac",
+                "traveller non ac",
+                "traveller without ac",
+                "non ac",
+                "force traveller",
+                "force traveler",
+                "tempo traveller",
+                "tempo traveler",
+                "traveller",
+                "traveler",
+                "tempo"
+            ],
+            "group": "Groups",
+            "passengers": 17,
+            "bags": 12,
+            "rate_per_km": 25,
+            "driver_per_day": 500,
+            "best_for": "Groups of 8 to 17 on a budget, in cooler months",
+            "gives": "seats for the whole group on a budget, with open windows instead of AC",
+            "overview": "The same 17 seats without AC. Good for short trips and winter, but warm on summer afternoons.",
+            "photo": "https://buscdn.cardekho.com/in/force/traveller-wider-body/force-traveller-wider-body-63641.jpg?tr=w-500",
+            "photo_credit": "Photo: CarDekho",
+            "photo_link": ""
+        },
+        {
+            "id": "traveller",
+            "name": "Force Traveller AC",
+            "other_names": [
+                "ac force traveller",
+                "ac tempo traveller",
+                "ac traveller",
+                "tempo traveller ac",
+                "traveller ac",
+                "force traveller",
+                "force traveler",
+                "tempo traveller",
+                "tempo traveler",
+                "traveller",
+                "traveler",
+                "tempo"
+            ],
+            "group": "Groups",
+            "passengers": 17,
+            "bags": 12,
+            "rate_per_km": 28,
+            "driver_per_day": 500,
+            "best_for": "Groups of 8 to 17 on hot or long trips",
+            "gives": "air conditioning for the whole group",
+            "overview": "A 17-seat minibus with AC. The usual choice for family functions, offices and temple tours.",
+            "photo": "https://5.imimg.com/data5/GC/EC/MY-15973426/force-traveller-3350-super-mini-bus-500x500.jpg",
+            "photo_credit": "Photo: IndiaMART",
+            "photo_link": ""
+        },
+        {
+            "id": "urbania",
+            "name": "Force Urbania",
+            "other_names": [
+                "force urbania",
+                "urbania"
+            ],
+            "group": "Groups",
+            "passengers": 17,
+            "bags": 12,
+            "rate_per_km": 35,
+            "driver_per_day": 600,
+            "best_for": "Groups who want a luxury ride",
+            "gives": "a quieter, more luxurious cabin with reclining seats",
+            "overview": "A modern 17-seat van. More comfortable than the Traveller on long group tours.",
+            "photo": "https://stimg.cardekho.com/images/cms/carnewsimages/editorimages/6718f2763c2d8.jpg",
+            "photo_credit": "Photo: CarDekho",
+            "photo_link": ""
+        }
+    ]
+}

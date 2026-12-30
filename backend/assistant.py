@@ -6,6 +6,7 @@ from contact import contact_card
 from itinerary import create_itinerary, trip_to_text
 from retriever import collection
 from planner import is_named
+from vehicles import facts_for_ai, find_vehicles, fleet, vehicle_card
 from trip_extractor import ask_for_missing, call_llm, extract_changes, extract_trip_details, find_missing
 
 QUESTION_PROMPT = """You are the travel guide of the app Safarnama, which plans road trips in Maharashtra.
@@ -32,6 +33,24 @@ Notes from our database:
 
 Current itinerary:
 {itinerary}
+
+Conversation:
+{conversation}
+"""
+
+
+VEHICLE_PROMPT = """You help a traveller of a tours and travels company choose a vehicle with a driver.
+Use only these vehicles and facts:
+{vehicles}
+
+People travelling: {people}
+Their trip: {trip}
+
+Answer the traveller's latest question and return JSON with exactly these keys:
+- "vehicles": the ids of the 1 to 4 vehicles that fit best, or every id if they ask about the whole fleet.
+  Never pick one with fewer passenger seats than the people travelling
+- "answer": 1 to 3 short sentences saying which one suits them and why. Plain text, no symbols like *.
+  Do not write any price or number of rupees, because a table with the costs is shown below your answer
 
 Conversation:
 {conversation}
@@ -83,6 +102,36 @@ def answer_question(question, conversation, messages):
             "next": [clean(n) for n in answer.get("next") or [] if isinstance(n, str)][:2]}
 
 
+def answer_vehicles(asked, conversation, trip, chosen, people):
+    """Answer about vehicles. Python makes the table with the costs, the AI only gives advice in words."""
+    found = asked.get("people")
+    people = found if isinstance(found, int) and found > 0 else people
+    question = conversation.rsplit("User: ", 1)[-1]
+    ids = find_vehicles(" , ".join(str(v) for v in asked.get("vehicles") or [])) or find_vehicles(question)
+    if len(ids) == 1 and asked.get("choose_vehicle") is True:
+        card = vehicle_card(ids, trip, people, chosen=ids[0])
+    elif len(ids) > 1:
+        card = vehicle_card(ids, trip, people)
+    else:
+        big_enough = [v["id"] for v in fleet()["vehicles"] if not people or v["passengers"] >= people]
+        text, picked = None, []
+        if big_enough:
+            try:
+                answer = json.loads(call_llm(VEHICLE_PROMPT.format(
+                    vehicles=facts_for_ai(), people=people or "not told yet", conversation=conversation,
+                    trip=f"{trip['start']} to {trip['end']}, {trip['days']} days" if trip else "not planned yet"),
+                    json_mode=True, max_tokens=1500))
+                picked = [v for v in answer.get("vehicles") or [] if v in big_enough]
+                text = clean(answer.get("answer") or "")
+                if re.search(r"₹|\bRs\b|rupee", text, re.IGNORECASE):
+                    text = None  # prices come only from vehicles.json
+            except (RuntimeError, ValueError, AttributeError):
+                pass  # the table alone is still a useful answer
+        card = vehicle_card(ids or picked or ([chosen] if chosen in big_enough else big_enough), trip, people, text=text)
+    card["people"] = people
+    return card
+
+
 def message(kind, text, trip=None, title=None, card=None):
     return {"role": "assistant", "kind": kind, "text": text, "trip": trip, "title": title, "card": card}
 
@@ -90,6 +139,7 @@ def message(kind, text, trip=None, title=None, card=None):
 def card_message(card):
     """A card for the screen, and the same thing as plain text for the chat history."""
     lines = [card["text"]] + [f"{p['title']}: {p['text']}" for p in card["points"]]
+    lines += [", ".join(row) for row in (card.get("table") or {}).get("rows", [])]
     return message("card", "\n".join(lines), card=card)
 
 
@@ -129,6 +179,8 @@ def apply_changes(trip, changes, text):
             details["packed"] = False
     if changes.get("interests"):
         details["interests"] = changes["interests"]
+    if isinstance(changes.get("people"), int) and changes["people"] > 0:
+        details["people"] = changes["people"]
     return details
 
 
@@ -145,6 +197,8 @@ def understand(messages):
     changes = extract_changes(trip, since)
     if changes.get("intent") in ("question", "contact"):
         return changes["intent"], None, trip
+    if changes.get("intent") == "vehicle":
+        return "vehicle", changes, trip
     both_new = all(mentioned(changes.get(key), text) and not is_named({"name": trip[key]}, [changes[key]])
                    for key in ("start", "end"))
     if changes.get("intent") == "new_trip" or both_new:
@@ -155,8 +209,9 @@ def understand(messages):
     return "plan", apply_changes(trip, changes, text), trip
 
 
-def reply_to(messages):
-    """Work out the answer to the last message of a chat."""
+def reply_to(messages, vehicle=None, people=None):
+    """Work out the answer to the last message of a chat.
+    vehicle and people: what the traveller already chose on the screen, if anything."""
     question = messages[-1]["text"]
     conversation = build_conversation(messages)
     try:
@@ -165,7 +220,9 @@ def reply_to(messages):
         if intent == "question":
             return card_message(answer_question(question, conversation, messages))
         if intent == "contact":
-            return card_message(contact_card(earlier))
+            return card_message(contact_card(earlier, vehicle))
+        if intent == "vehicle":
+            return card_message(answer_vehicles(details, conversation, earlier, vehicle, people))
         missing = find_missing(details)
         if missing:
             return message("text", ask_for_missing(missing))

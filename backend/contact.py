@@ -3,18 +3,29 @@ import json
 import re
 from pathlib import Path
 from urllib.parse import quote
+from vehicles import fleet, rupees
 
 COMPANY_FILE = Path(__file__).resolve().parent / "company.json"
 
 
-def contact_card(trip=None):
+def contact_card(trip=None, vehicle=None):
     """Return the contact details and buttons. Fields left empty in company.json are not shown.
-    trip: the traveller's current plan, so their message to us already says which trip it is."""
+    trip: the traveller's current plan, so their message to us already says which trip it is.
+    vehicle: the id of the vehicle they chose, if any."""
     with open(COMPANY_FILE, "r", encoding="utf-8") as f:
         company = {key: str(value).strip() for key, value in json.load(f).items()}
     name = company["name"]
-    subject = f"{trip['start']} to {trip['end']}, {trip['days']} days" if trip else "a trip in Maharashtra"
-    hello = quote(f"Hello {name}, I would like help with my trip: {subject}.")
+    subject = f"{trip['start']} to {trip['end']}, {trip['days']} day{'' if trip['days'] == 1 else 's'}" if trip else "a trip in Maharashtra"
+    wish = f"Hello {name}, I would like help with my trip: {subject}."
+    if vehicle:
+        vehicles = (fleet(trip["km"], trip["days"]) if trip else fleet())["vehicles"]
+        chosen = next((v for v in vehicles if v["id"] == vehicle), None)
+        if chosen:
+            wish += f" Vehicle: {chosen['name']}."
+            if chosen["cost"]:
+                wish += f" Cost shown on your website: {rupees(chosen['cost']['total'])} for {trip['km']} km."
+            subject += f", {chosen['name']}"
+    hello = quote(wish)
 
     buttons = []
     if company.get("whatsapp"):

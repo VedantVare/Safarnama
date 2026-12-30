@@ -2,6 +2,7 @@ import json
 import os
 import groq
 from dotenv import load_dotenv
+from vehicles import load
 
 load_dotenv()
 if not os.getenv("GROQ_API_KEY"):
@@ -10,10 +11,17 @@ if not os.getenv("GROQ_API_KEY"):
 # max_retries=0: the library must not retry secretly, our own loop below handles failures
 client = groq.Groq(api_key=os.getenv("GROQ_API_KEY"), timeout=30, max_retries=0)
 MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]
+OUR_VEHICLES = ", ".join(v["name"] for v in load()["vehicles"])
+
+VEHICLE_KEYS = """- "people": how many people travel, as an integer, or null if not mentioned
+- "vehicles": the vehicles the latest message is about, named exactly as in this list: {our_vehicles}.
+  "both" or "all Innovas" means each of them. An empty list if it names none
+- "choose_vehicle": true only if they decide on one vehicle (like "book the Ertiga"), otherwise false"""
 
 EXTRACT_PROMPT = """You extract trip details from a conversation with a traveller.
 Return JSON with exactly these keys:
 - "intent": "contact" if the LATEST user message asks who to contact, call or book with, or wants a human to help;
+  "vehicle" if it is about cars, vehicles, fares, the cost of the trip, or which vehicle suits their group;
   "question" if it only asks for information (like "what is Raigad known for?"
   or "how long is the drive on day 2?"), otherwise "plan" (they want a trip, give details, or change the plan)
 - "start": the starting place, or null if not mentioned
@@ -27,6 +35,7 @@ Return JSON with exactly these keys:
 - "must_visit": a list of specific places they ask to include, or an empty list
 - "avoid": a list of specific places they do not want, or an empty list
 - "relaxed": true if they want a slower or easier trip, otherwise false
+""" + VEHICLE_KEYS + """
 Correct the spelling of place names. If a detail changed, use the latest one.
 If they start asking about a different trip, ignore everything about the earlier trip.
 
@@ -63,7 +72,7 @@ def call_llm(prompt, json_mode=False, max_tokens=1000):
 
 
 def extract_trip_details(conversation):
-    prompt = EXTRACT_PROMPT.format(conversation=conversation)
+    prompt = EXTRACT_PROMPT.format(conversation=conversation, our_vehicles=OUR_VEHICLES)
     return json.loads(call_llm(prompt, json_mode=True))
 
 
@@ -74,6 +83,7 @@ Stops:
 
 Read their new messages and return JSON with exactly these keys:
 - "intent": "contact" if the latest message asks who to contact, call or book with, or wants a human to help,
+  "vehicle" if it is about cars, vehicles, fares, the cost of the trip, or which vehicle suits their group,
   "question" if it only asks for information, "new_trip" if they want a completely
   different trip, otherwise "change"
 - "remove": stops they no longer want, copied exactly from the list above, or an empty list
@@ -85,6 +95,7 @@ Read their new messages and return JSON with exactly these keys:
 - "start": a new starting place, or null if not mentioned
 - "end": a new main destination, or null if not mentioned. Adding a stop does not change the destination
 - "interests": new interests like "forts" or "beaches", or an empty list
+""" + VEHICLE_KEYS + """
 Correct the spelling of place names.
 
 New messages:
@@ -96,7 +107,7 @@ def extract_changes(trip, conversation):
     """Ask the LLM only what should CHANGE. The trip itself is remembered by us, not by the LLM."""
     stops = "\n".join(f"- Day {s['day']}: {s['name']}" for s in trip["stops"])
     prompt = CHANGE_PROMPT.format(start=trip["start"], end=trip["end"], days=trip["days"],
-                                  stops=stops, conversation=conversation)
+                                  stops=stops, conversation=conversation, our_vehicles=OUR_VEHICLES)
     return json.loads(call_llm(prompt, json_mode=True))
 
 

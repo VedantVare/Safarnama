@@ -32,17 +32,17 @@ function forServer({ role, kind, text, trip }) {
   const stops = trip.days.flatMap((day) =>
     day.rows.filter((row) => row.type === "visit").map((row) => ({ name: row.title, day: day.number })));
   const details = trip.details || { start: trip.start, end: trip.end, days };
-  return { role, kind, text, trip: { start: trip.start, end: trip.end, days, stops, details } };
+  return { role, kind, text, trip: { start: trip.start, end: trip.end, days, km: tripKm(trip), stops, details } };
 }
 
 // Ask the server for the next message
-async function askServer(messages) {
+async function askServer({ messages, vehicle, people }) {
   let response;
   try {
     response = await fetch("/api/reply", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messages: messages.slice(-60).map(forServer) }),
+      body: JSON.stringify({ messages: messages.slice(-60).map(forServer), vehicle, people }),
     });
   } catch {
     throw new Error("Can't reach the server. Check your internet, then try again.");
@@ -126,10 +126,11 @@ function showTrips(open) {
 // Contact details come straight from our server, so this works without the AI
 async function showContact() {
   const trip = latestTrip();
-  const about = trip ? "?" + new URLSearchParams({ start: trip.start, end: trip.end, days: trip.days.length }) : "";
+  const about = new URLSearchParams({ vehicle: findChat(currentChat)?.vehicle || "" });
+  if (trip) for (const [key, value] of Object.entries({ start: trip.start, end: trip.end, days: trip.days.length, km: tripKm(trip) })) about.set(key, value);
   let card;
   try {
-    const response = await fetch("/api/contact" + about);
+    const response = await fetch("/api/contact?" + about);
     if (!response.ok) throw new Error();
     card = await response.json();
   } catch {
@@ -156,8 +157,10 @@ function openDesk() {
   $("desk").hidden = false;
   showTrips(false);
   $("messages").replaceChildren();
-  say("Namaskar! Tell me where you start, where you want to go and for how many days. You can also ask me about any place in Maharashtra.");
+  say("Namaskar! Tell me where you start, where you want to go and for how many days. You can also ask me about any place in Maharashtra, or about our vehicles.");
+  compared = [];
   showBoard(null);
+  $("desk").dataset.right = "plan";
   showTab("guide");
   updateControls();
 }
@@ -181,8 +184,11 @@ function openChat(id) {
 // On a phone there is room for only one side at a time
 function showTab(name) {
   $("desk").dataset.tab = name;
-  $("tab-guide").setAttribute("aria-pressed", name === "guide");
-  $("tab-plan").setAttribute("aria-pressed", name === "plan");
+  if (name !== "guide") $("desk").dataset.right = name;
+  const phone = matchMedia("(max-width: 860px)").matches;
+  const visible = phone ? name : $("desk").dataset.right;
+  for (const tab of ["guide", "plan", "vehicles"]) $("tab-" + tab).setAttribute("aria-pressed", tab === visible);
+  if (visible === "vehicles") showGarage();
 }
 
 function latestTrip() {
@@ -218,11 +224,12 @@ async function send(text) {
 
   let chat = findChat(currentChat);
   if (!chat) {
-    chat = { id: String(Date.now()), title: shorten(text), updated: Date.now(), messages: [] };
+    chat = { id: String(Date.now()), title: shorten(text), updated: Date.now(), messages: [], people: looking.people, vehicle: looking.vehicle };
+    looking.people = looking.vehicle = null;
     chats.push(chat);
     currentChat = chat.id;
     history.replaceState(null, "", "#" + chat.id);
-    openDesk();
+    if ($("desk").hidden) openDesk();
   }
   chat.messages.push({ role: "user", kind: "text", text });
   chat.updated = Date.now();
@@ -236,7 +243,7 @@ async function send(text) {
 
   let answer;
   try {
-    answer = await askServer(chat.messages);
+    answer = await askServer(chat);
   } catch (error) {
     answer = { role: "assistant", kind: "error", text: error.message };
   }
@@ -250,7 +257,20 @@ async function send(text) {
   if (currentChat !== chat.id) return;
   document.querySelectorAll(".waiting").forEach((element) => element.remove());
   scrollToElement(showMessage(answer, text));
-  if (answer.kind === "trip") { showBoard(answer.trip); showTab("plan"); }
+  if (answer.kind === "trip") {
+    if (answer.trip.details?.people) chat.people = answer.trip.details.people;
+    showBoard(answer.trip);
+    showTab("plan");
+  }
+  if (answer.card?.vehicles) {
+    if (answer.card.people) chat.people = answer.card.people;
+    if (answer.card.chosen) chat.vehicle = answer.card.chosen;
+    compared = answer.card.vehicles.length > 1 ? answer.card.vehicles.slice(0, MOST_COMPARED) : [];
+    $("desk").dataset.right = "vehicles"; // on a phone the guide stays in front
+    showTab("guide");
+    showGarage();
+  }
+  saveChats();
   updateControls();
 }
 
@@ -264,6 +284,7 @@ function updateControls() {
   if (trip) {
     wishes.push("Add more places", "Make it more relaxed");
     if (trip.days.length < 15) wishes.push(`Make it ${trip.days.length + 1} days`);
+    wishes.push("Which vehicle suits us?");
   }
   $("quick").replaceChildren(...wishes.map((wish) => {
     const button = make("button", "", wish);
@@ -366,6 +387,20 @@ function answerCard(card) {
     }
     element.append(list);
   }
+  if (card.table) element.append(costTable(card.table));
+  if (card.small_print) element.append(make("p", "small-print", card.small_print));
+  if (card.vehicles) {
+    const more = make("div", "next");
+    const see = make("button", "", card.vehicles.length > 1 ? "Compare with photos" : "See this vehicle");
+    see.type = "button";
+    see.onclick = () => {
+      compared = card.vehicles.length > 1 ? card.vehicles.slice(0, MOST_COMPARED) : [];
+      showTab("vehicles");
+      $("garage").scrollTop = 0;
+    };
+    more.append(see);
+    element.append(more);
+  }
   if (card.verify) element.append(make("p", "verify", "This comes from general knowledge, not our own place data. Check it before you travel."));
 
   if (card.buttons?.length) {
@@ -390,6 +425,276 @@ function answerCard(card) {
     element.append(next);
   }
   return element;
+}
+
+// The small table in a chat answer. The first cell of each row is the vehicle's name
+function costTable({ header, rows }) {
+  const table = make("table", "cost-table");
+  const top = make("tr");
+  header.forEach((text) => { const cell = make("th", "", text); cell.scope = "col"; top.append(cell); });
+  const head = make("thead");
+  head.append(top);
+  const body = make("tbody");
+  for (const row of rows) {
+    const line = make("tr");
+    row.forEach((text, i) => { const cell = make(i ? "td" : "th", "", text); if (!i) cell.scope = "row"; line.append(cell); });
+    body.append(line);
+  }
+  table.append(head, body);
+  return table;
+}
+
+// ---------- Vehicles and cost ----------
+
+const MOST_COMPARED = 4;
+let compared = []; // ids of the vehicles in the comparison table
+const prices = new Map(); // "km/days" -> the answer of /api/vehicles, so we ask only once per trip
+const rupees = (amount) => "₹" + Math.round(amount).toLocaleString("en-IN");
+
+async function getFleet(trip) {
+  const query = trip ? `km=${tripKm(trip)}&days=${trip.days.length}` : "";
+  if (!prices.has(query)) {
+    const response = await fetch("/api/vehicles?" + query);
+    if (!response.ok) throw new Error();
+    prices.set(query, await response.json());
+  }
+  return prices.get(query);
+}
+
+// The people and vehicle a visitor chose are saved with the trip
+function choice() {
+  return findChat(currentChat) || looking;
+}
+const looking = { people: null, vehicle: null }; // before there is a trip
+
+async function showGarage() {
+  const trip = latestTrip();
+  const chatId = currentChat;
+  let fleet;
+  try {
+    fleet = await getFleet(trip);
+  } catch {
+    const problem = make("div", "speech error", "The vehicles didn't load.");
+    const again = make("button", "", "Try again");
+    again.type = "button";
+    again.onclick = showGarage;
+    problem.append(again);
+    $("garage").replaceChildren(problem);
+    return;
+  }
+  if (chatId !== currentChat || trip !== latestTrip()) return; // the visitor moved on while we were loading
+
+  const redraw = (id) => { showGarage().then(() => id && $(id)?.focus()); };
+  const { people, vehicle } = choice();
+  const chosen = fleet.vehicles.find((v) => v.id === vehicle);
+  const page = make("div", "fleet");
+
+  const head = make("header", "fleet-head");
+  head.append(make("h2", "", "Choose your vehicle"));
+  head.append(make("p", "", trip
+    ? `Every vehicle comes with a driver. Costs are for ${trip.start} to ${trip.end}, ${trip.days.length} day${trip.days.length === 1 ? "" : "s"}, ${tripKm(trip)} km there and back.`
+    : "Every vehicle comes with a driver. Plan a trip to see what it costs in each one."));
+  head.append(peopleStepper(people, redraw));
+  page.append(head);
+  if (chosen) page.append(chosenBar(chosen, redraw));
+
+  const table = compared.map((id) => fleet.vehicles.find((v) => v.id === id)).filter(Boolean);
+  if (table.length > 1) page.append(comparisonTable(table, trip, redraw));
+  else if (table.length === 1) page.append(make("p", "hint", `Pick one more vehicle to compare with ${table[0].name}.`));
+
+  for (const group of new Set(fleet.vehicles.map((v) => v.group))) {
+    const section = make("section", "fleet-group");
+    section.append(make("h3", "", group));
+    const cards = make("div", "fleet-cards");
+    for (const v of fleet.vehicles.filter((v) => v.group === group)) cards.append(vehicleCard(v, people, vehicle, redraw));
+    section.append(cards);
+    page.append(section);
+  }
+  page.append(make("p", "small-print", costNote(trip, fleet)), photoCredits(fleet.vehicles));
+  $("garage").replaceChildren(page);
+}
+
+function costNote(trip, { pricing, vehicles }) {
+  const minimum = pricing.minimum_km_per_day;
+  let text = "";
+  if (trip && vehicles[0].cost.billed_km > tripKm(trip)) {
+    text = `Your trip is ${tripKm(trip)} km. It is billed as ${vehicles[0].cost.billed_km} km, because the minimum is ${minimum} km a day. `;
+  } else if (!trip && minimum) {
+    text = `The minimum is ${minimum} km a day. `;
+  }
+  return text + pricing.not_included;
+}
+
+function peopleStepper(people, redraw) {
+  const box = make("div", "people");
+  box.append(make("span", "", "People travelling"));
+  const stepper = make("span", "stepper");
+  const change = (step) => {
+    const next = Math.min(50, Math.max(1, (people || (step > 0 ? 0 : 2)) + step));
+    choice().people = next;
+    saveChats();
+    redraw(step > 0 ? "more-people" : "fewer-people");
+  };
+  for (const [id, sign, step, label] of [["fewer-people", "−", -1, "One person less"], ["more-people", "+", 1, "One person more"]]) {
+    const button = make("button", "", sign);
+    button.type = "button";
+    button.id = id;
+    button.setAttribute("aria-label", label);
+    button.onclick = () => change(step);
+    stepper.append(button);
+  }
+  const count = make("output", "", people ? String(people) : "–");
+  stepper.insertBefore(count, stepper.lastChild);
+  box.append(stepper);
+  return box;
+}
+
+function chosenBar(v, redraw) {
+  const bar = make("div", "chosen");
+  const text = make("div");
+  text.append(make("strong", "", v.name));
+  if (v.cost) {
+    text.append(make("span", "", `${rupees(v.cost.total)}: ${v.cost.billed_km} km at ${rupees(v.rate_per_km)}, plus ${rupees(v.cost.driver_cost)} for the driver`));
+  } else {
+    text.append(make("span", "", `${rupees(v.rate_per_km)} per km`));
+  }
+  const { people } = choice();
+  if (people > v.passengers) text.append(make("span", "warning", `Too small for ${people} people. Choose a bigger one.`));
+  const ask = make("button", "ask-us", "Ask for this vehicle");
+  ask.type = "button";
+  ask.onclick = showContact;
+  const undo = make("button", "remove", "Change");
+  undo.type = "button";
+  undo.onclick = () => { choice().vehicle = null; saveChats(); redraw(); };
+  bar.append(text, ask, undo);
+  return bar;
+}
+
+function vehiclePhoto(v) {
+  const figure = make("figure", "vehicle-photo");
+  const image = make("img");
+  image.src = v.photo;
+  image.alt = v.name;
+  image.loading = "lazy";
+  const drawing = v.passengers > 8 ? "vehicles/van.svg" : "vehicles/car.svg";
+  const isDrawing = () => figure.append(make("figcaption", "", "Drawing, not a photo"));
+  image.onerror = () => {
+    // Wikimedia sometimes refuses many photos at once. Try once more, then show a drawing
+    image.onerror = () => { image.onerror = null; image.src = drawing; isDrawing(); };
+    setTimeout(() => { image.src = v.photo; }, 1500 + Math.random() * 1500);
+  };
+  figure.append(image);
+  if (v.photo.endsWith(".svg")) isDrawing();
+  return figure;
+}
+
+// The photo licences ask us to name the photographers. One closed line at the bottom does that
+function photoCredits(vehicles) {
+  const box = make("details", "photo-credits");
+  box.append(make("summary", "", "Photo credits"));
+  const list = make("ul");
+  for (const v of vehicles.filter((v) => v.photo_credit)) {
+    const item = make("li", "", `${v.name}: `);
+    const credit = make(v.photo_link.startsWith("https://") ? "a" : "span", "", v.photo_credit.replace(/^Photo: /, ""));
+    if (credit.tagName === "A") {
+      credit.href = v.photo_link;
+      credit.target = "_blank";
+      credit.rel = "noopener";
+    }
+    item.append(credit);
+    list.append(item);
+  }
+  box.append(list);
+  return box;
+}
+
+function vehicleCard(v, people, vehicle, redraw) {
+  const tooSmall = people && v.passengers < people;
+  const card = make("article", "vehicle" + (tooSmall ? " too-small" : "") + (v.id === vehicle ? " is-chosen" : ""));
+  const cost = make("p", "vehicle-cost", v.cost ? rupees(v.cost.total) : rupees(v.rate_per_km));
+  cost.append(make("small", "", v.cost ? ` at ${rupees(v.rate_per_km)} per km` : " per km"));
+  const body = make("div", "vehicle-body");
+  body.append(make("h4", "", v.name),
+    make("p", "seats", `${v.passengers} people, about ${v.bags} big bags`), cost, make("p", "", v.overview));
+
+  const actions = make("div", "vehicle-actions");
+  if (tooSmall) {
+    actions.append(make("p", "seats", `Too small for ${people} people`));
+  } else {
+    const choose = make("button", "choose", v.id === vehicle ? "Chosen" : "Choose");
+    choose.type = "button";
+    choose.id = "choose-" + v.id;
+    choose.setAttribute("aria-pressed", v.id === vehicle);
+    choose.setAttribute("aria-label", `Choose ${v.name}`);
+    choose.onclick = () => {
+      choice().vehicle = v.id === vehicle ? null : v.id;
+      saveChats();
+      redraw("choose-" + v.id);
+    };
+    actions.append(choose);
+  }
+  const label = make("label", "compare-box");
+  const box = make("input");
+  box.type = "checkbox";
+  box.id = "compare-" + v.id;
+  box.checked = compared.includes(v.id);
+  box.disabled = !box.checked && compared.length >= MOST_COMPARED;
+  box.setAttribute("aria-label", `Compare ${v.name}`);
+  box.onchange = () => {
+    compared = box.checked ? [...compared, v.id] : compared.filter((id) => id !== v.id);
+    redraw("compare-" + v.id);
+  };
+  label.append(box, "Compare");
+  actions.append(label);
+  card.append(vehiclePhoto(v), body, actions);
+  return card;
+}
+
+function comparisonTable(vehicles, trip, redraw) {
+  const amount = (v) => (trip ? v.cost.total : v.rate_per_km);
+  vehicles = [...vehicles].sort((a, b) => amount(a) - amount(b));
+  const cheapest = amount(vehicles[0]);
+  const section = make("section", "comparison");
+  const top = make("div", "comparison-head");
+  const clear = make("button", "remove", "Clear");
+  clear.type = "button";
+  clear.onclick = () => { compared = []; redraw(); };
+  top.append(make("h3", "", "Comparison"), clear);
+
+  const table = make("table");
+  const head = make("tr");
+  head.append(make("td"));
+  for (const v of vehicles) {
+    const cell = make("th");
+    cell.scope = "col";
+    cell.append(make("span", "", v.name), vehiclePhoto(v));
+    head.append(cell);
+  }
+  table.append(head);
+  const rows = [
+    [trip ? "Cost of this trip" : "Cost per km", (v) => rupees(amount(v)), "big"],
+    ["Difference", (v, i) => (amount(v) > cheapest ? `+ ${rupees(amount(v) - cheapest)}` : i ? "Same" : "Cheapest"), "big"],
+    ...(trip ? [["Rate", (v) => `${rupees(v.rate_per_km)} per km`]] : []),
+    ["Driver", (v) => `${rupees(v.driver_per_day)} a day`],
+    ["People", (v) => `${v.passengers} + driver`],
+    ["Big bags", (v) => `About ${v.bags}`],
+    ["What you get", (v) => v.gives[0].toUpperCase() + v.gives.slice(1)],
+    ["Best for", (v) => v.best_for],
+  ];
+  for (const [title, value, style = ""] of rows) {
+    const line = make("tr", style);
+    const name = make("th", "", title);
+    name.scope = "row";
+    line.append(name, ...vehicles.map((v, i) => make("td", "", value(v, i))));
+    table.append(line);
+  }
+  const wide = make("div", "wide");
+  wide.tabIndex = 0;
+  wide.setAttribute("role", "region");
+  wide.setAttribute("aria-label", "Comparison table");
+  wide.append(table);
+  section.append(top, wide);
+  return section;
 }
 
 // ---------- The itinerary ----------
@@ -719,6 +1024,7 @@ for (const sign of SIGNS) {
 }
 
 $("describe").onclick = () => { openDesk(); $("input").focus(); };
+$("see-vehicles").onclick = () => { openDesk(); showTab("vehicles"); };
 $("brand").onclick = goHome;
 $("new-trip").onclick = goHome;
 $("open-trips").onclick = (event) => { event.stopPropagation(); showTrips($("trips-panel").hidden); };
@@ -729,6 +1035,7 @@ $("open-contact").onclick = showContact;
 $("close-contact").onclick = () => $("contact").close();
 $("tab-guide").onclick = () => showTab("guide");
 $("tab-plan").onclick = () => showTab("plan");
+$("tab-vehicles").onclick = () => showTab("vehicles");
 
 if (location.hash.length > 1) openChat(location.hash.slice(1));
 else goHome();

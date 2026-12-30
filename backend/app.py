@@ -28,6 +28,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from assistant import reply_to
 from contact import contact_card
+from vehicles import fleet
 
 mimetypes.add_type("text/javascript", ".js")  # some Windows computers get this wrong
 app = FastAPI(title="Safarnama")
@@ -45,7 +46,8 @@ class TripState(BaseModel):
     """What we need to know about an earlier trip to be able to change it."""
     start: str = Field(max_length=100)
     end: str = Field(max_length=100)
-    days: int
+    days: int = Field(ge=1, le=60)
+    km: int = Field(0, ge=0, le=100000)
     stops: list[Stop] = Field(max_length=60)
     details: dict
 
@@ -59,6 +61,8 @@ class Message(BaseModel):
 
 class Chat(BaseModel):
     messages: list[Message] = Field(min_length=1, max_length=60)
+    vehicle: Optional[str] = Field(None, max_length=50)  # what the visitor chose on the screen
+    people: Optional[int] = Field(None, ge=1, le=500)
 
 
 def check_speed(request):
@@ -79,13 +83,22 @@ def reply(chat: Chat, request: Request):
     if last.role != "user" or not last.text.strip() or len(last.text) > 2000:
         raise HTTPException(422, "Send a message of up to 2000 characters.")
     check_speed(request)
-    return reply_to([m.model_dump() for m in chat.messages])
+    return reply_to([m.model_dump() for m in chat.messages], chat.vehicle, chat.people)
+
+
+@app.get("/api/vehicles")
+def vehicles(km: int = Query(0, ge=0, le=100000), days: int = Query(0, ge=0, le=60)):
+    """All our vehicles. With km and days, each one also has the cost of that trip."""
+    return fleet(km, days)
 
 
 @app.get("/api/contact")
-def contact(start: str = Query("", max_length=100), end: str = Query("", max_length=100), days: int = 0):
-    """Our contact details. The trip is optional: it goes into the traveller's message to us."""
-    return contact_card({"start": start, "end": end, "days": days} if start and end and days else None)
+def contact(start: str = Query("", max_length=100), end: str = Query("", max_length=100),
+            days: int = Query(0, ge=0, le=60), km: int = Query(0, ge=0, le=100000),
+            vehicle: str = Query("", max_length=50)):
+    """Our contact details. The trip and vehicle are optional: they go into the traveller's message to us."""
+    trip = {"start": start, "end": end, "days": days, "km": km} if start and end and days else None
+    return contact_card(trip, vehicle)
 
 
 # Everything that is not /api comes from the frontend folder. This must stay last

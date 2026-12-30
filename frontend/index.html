@@ -46,15 +46,19 @@
       </fieldset>
       <button class="go" type="submit">Plan my trip</button>
     </form>
-    <button id="describe" class="describe" type="button">Not sure yet? Ask the guide</button>
+    <div class="home-links">
+      <button id="describe" class="describe" type="button">Not sure yet? Ask the guide</button>
+      <button id="see-vehicles" class="describe plain" type="button">See our vehicles</button>
+    </div>
     <div id="signs" class="signs" aria-label="Popular trips"></div>
   </main>
 
-  <!-- Second screen: the guide on the left, the plan on the right -->
-  <main id="desk" class="desk" data-tab="guide" hidden>
+  <!-- Second screen: the guide on the left, the plan or the vehicles on the right -->
+  <main id="desk" class="desk" data-tab="guide" data-right="plan" hidden>
     <div class="tabs">
       <button id="tab-guide" type="button" aria-pressed="true">Guide</button>
       <button id="tab-plan" type="button" aria-pressed="false">Plan</button>
+      <button id="tab-vehicles" type="button" aria-pressed="false">Vehicles and cost</button>
     </div>
     <section class="guide" aria-label="Your guide">
       <div id="messages" class="messages" aria-live="polite"></div>
@@ -66,6 +70,7 @@
       </form>
     </section>
     <section id="board" class="board" aria-label="Your plan"></section>
+    <section id="garage" class="board garage" aria-label="Vehicles and cost"></section>
   </main>
 
   <dialog id="contact" class="contact">
